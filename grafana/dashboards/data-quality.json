@@ -1,0 +1,35 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Data freshness",
+      "targets": [{"expr": "weather_data_freshness_seconds", "refId": "A"}],
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Missing ratio",
+      "targets": [{"expr": "weather_data_missing_ratio", "refId": "A"}],
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Feature PSI",
+      "targets": [{"expr": "weather_feature_psi", "refId": "A"}],
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0}
+    }
+  ],
+  "schemaVersion": 41,
+  "tags": ["moscow-weather"],
+  "templating": {"list": []},
+  "time": {"from": "now-30d", "to": "now"},
+  "timezone": "browser",
+  "title": "Data Quality",
+  "uid": "weather-data-quality",
+  "version": 1
+}

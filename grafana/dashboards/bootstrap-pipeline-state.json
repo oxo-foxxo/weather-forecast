@@ -1,0 +1,28 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Bootstrap phase",
+      "targets": [{"expr": "weather_bootstrap_phase", "refId": "A"}],
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Pipeline failures",
+      "targets": [{"expr": "sum by (pipeline, step) (increase(weather_pipeline_failure_total[24h]))", "refId": "A"}],
+      "gridPos": {"h": 8, "w": 16, "x": 8, "y": 0}
+    }
+  ],
+  "schemaVersion": 41,
+  "tags": ["moscow-weather"],
+  "templating": {"list": []},
+  "time": {"from": "now-7d", "to": "now"},
+  "timezone": "browser",
+  "title": "Bootstrap and Pipeline State",
+  "uid": "weather-bootstrap-pipelines",
+  "version": 1
+}

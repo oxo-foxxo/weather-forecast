@@ -1,0 +1,34 @@
+environment: demo
+forecast:
+  history_start: 2022-01-01
+  minimum_history_years: 1
+  preferred_history_years: 2
+  holdout_days: 90
+  replay_mode: fast
+features:
+  lags_hours:
+    - 1
+    - 3
+    - 6
+    - 12
+    - 24
+    - 48
+    - 72
+    - 168
+  rolling_windows_hours:
+    - 6
+    - 12
+    - 24
+    - 72
+    - 168
+  minimum_history_hours: 169
+modeling:
+  cv_splits: 2
+  minimum_train_days: 30
+  validation_days: 14
+  optuna_trials: 2
+  optuna_timeout_seconds: 60
+  moving_block_samples: 100
+  enabled_candidates:
+    - linear
+    - hist_gradient_boosting

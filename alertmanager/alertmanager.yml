@@ -1,0 +1,13 @@
+route:
+  receiver: weather-api-log
+  group_by:
+    - alertname
+  group_wait: 10s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: weather-api-log
+    webhook_configs:
+      - url: http://weather-api:8000/internal/alerts
+        send_resolved: true

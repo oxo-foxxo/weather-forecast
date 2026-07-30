@@ -1,0 +1,126 @@
+environment: local
+location:
+  id: moscow
+  name: Moscow
+  latitude: 55.7558
+  longitude: 37.6173
+  timezone: Europe/Moscow
+forecast:
+  issue_hour: 18
+  issue_minute: 30
+  history_start: 2018-01-01
+  minimum_history_years: 4
+  preferred_history_years: 6
+  holdout_days: 365
+  replay_mode: fast
+weather_sources:
+  historical_base_url: https://archive-api.open-meteo.com/v1/archive
+  live_base_url: https://api.open-meteo.com/v1/forecast
+  historical_forecast_base_url: https://historical-forecast-api.open-meteo.com/v1/forecast
+  previous_runs_base_url: https://previous-runs-api.open-meteo.com/v1/forecast
+  historical_model: best_match
+  timeout_seconds: 30
+  max_attempts: 4
+  backoff_min_seconds: 0.5
+  backoff_max_seconds: 8
+  historical_chunk_days: 90
+features:
+  contract_version: "1"
+  lags_hours:
+    - 1
+    - 3
+    - 6
+    - 12
+    - 24
+    - 48
+    - 72
+    - 168
+    - 336
+    - 672
+  rolling_windows_hours:
+    - 6
+    - 12
+    - 24
+    - 72
+    - 168
+    - 336
+    - 720
+  categorical_windows_hours:
+    - 24
+    - 168
+  minimum_history_hours: 720
+database:
+  host: localhost
+  port: 5432
+  name: weather
+  user: weather
+  password: weather_local_only
+object_storage:
+  endpoint_url: http://localhost:9000
+  region: us-east-1
+  access_key: minio
+  secret_key: minio_local_only
+  secure: false
+  buckets:
+    - weather-raw
+    - weather-curated
+    - weather-features
+    - weather-reports
+    - mlflow-artifacts
+mlflow:
+  tracking_uri: http://localhost:5000
+  s3_endpoint_url: http://localhost:9000
+  registry_uri: http://localhost:5000
+modeling:
+  random_seed: 20260729
+  cv_splits: 4
+  minimum_train_days: 730
+  validation_days: 90
+  optuna_trials: 30
+  optuna_timeout_seconds: 1800
+  temperature_weights:
+    minimum: 0.25
+    mean: 0.50
+    maximum: 0.25
+  wind_upper_quantile: 0.90
+  moving_block_length: 14
+  moving_block_samples: 2000
+  enabled_candidates:
+    - linear
+    - hist_gradient_boosting
+    - catboost
+  search_spaces:
+    linear_alpha_min: 0.0001
+    linear_alpha_max: 100.0
+    hist_learning_rate_min: 0.01
+    hist_learning_rate_max: 0.30
+    hist_max_leaf_nodes_min: 8
+    hist_max_leaf_nodes_max: 64
+    catboost_depth_min: 4
+    catboost_depth_max: 10
+    catboost_learning_rate_min: 0.01
+    catboost_learning_rate_max: 0.30
+promotion:
+  minimum_primary_improvement: 0.0
+  maximum_secondary_regression_degradation: 0.05
+  maximum_secondary_classification_degradation: 0.02
+  confidence_level: 0.95
+  require_confidence_interval: true
+rollback:
+  degraded_windows_required: 3
+  minimum_primary_improvement: 0.0
+drift:
+  psi_warning: 0.10
+  psi_critical: 0.25
+  ks_warning: 0.10
+  mean_shift_warning: 0.50
+  prediction_drift_warning: 0.20
+airflow:
+  base_url: http://localhost:8080
+api:
+  host: 0.0.0.0
+  port: 8000
+  internal_service_token: replace_for_non_local_use
+logging:
+  level: INFO
+  json: true

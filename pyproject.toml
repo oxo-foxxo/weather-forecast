@@ -1,0 +1,94 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "moscow-weather-platform"
+version = "0.1.0"
+description = "Point-in-time correct Moscow next-day weather forecasting platform"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    "alembic>=1.16.4,<2",
+    "boto3>=1.39.0,<2",
+    "catboost>=1.2.8,<2",
+    "fastapi>=0.116.0,<1",
+    "httpx>=0.28.1,<1",
+    "mlflow>=3.14.0,<4",
+    "numpy>=2.2.0,<3",
+    "optuna>=4.5.0,<5",
+    "pandas>=2.3.0,<3",
+    "pandera>=0.26.0,<1",
+    "prometheus-client>=0.22.1,<1",
+    "psycopg[binary]>=3.2.9,<4",
+    "psycopg2-binary>=2.9.10,<3",
+    "pydantic>=2.11.7,<3",
+    "pydantic-settings>=2.10.1,<3",
+    "pyarrow>=20.0.0,<21",
+    "pyyaml>=6.0.2,<7",
+    "scikit-learn>=1.7.0,<2",
+    "sqlalchemy>=2.0.41,<3",
+    "structlog>=25.4.0,<26",
+    "tenacity>=9.1.2,<10",
+    "typer>=0.16.0,<1",
+    "uvicorn>=0.35.0,<1",
+]
+
+[project.optional-dependencies]
+airflow = [
+    "apache-airflow==3.3.0",
+]
+dev = [
+    "mypy>=1.17.0,<2",
+    "pytest>=8.4.1,<9",
+    "pytest-cov>=6.2.1,<7",
+    "respx>=0.22.0,<1",
+    "ruff>=0.12.5,<1",
+    "types-pyyaml>=6.0.12.20250516",
+]
+
+[project.scripts]
+weatherctl = "weather_platform.cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/weather_platform"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-config --strict-markers"
+testpaths = ["tests"]
+markers = [
+    "integration: requires PostgreSQL and MinIO",
+    "e2e: fixture-based end-to-end workflow",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["weather_platform"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "ANN", "ASYNC", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/versions/*.py" = ["ANN", "E501"]
+"tests/**/*.py" = ["ANN"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["boto3.*", "botocore.*", "catboost.*", "mlflow.*", "optuna.*", "pandas.*", "pandera.*", "pyarrow.*", "sklearn.*"]
+ignore_missing_imports = true

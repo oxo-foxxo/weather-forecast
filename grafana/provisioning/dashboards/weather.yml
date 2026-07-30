@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Moscow Weather
+    orgId: 1
+    folder: Moscow Weather
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards

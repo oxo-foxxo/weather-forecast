@@ -1,0 +1,109 @@
+groups:
+  - name: weather-platform
+    rules:
+      - alert: WeatherApiUnavailable
+        expr: up{job="weather-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Weather API is unavailable
+      - alert: WeatherApiNotReady
+        expr: weather_api_ready == 0
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: Weather API remains not ready
+      - alert: WeatherBootstrapFailed
+        expr: increase(weather_bootstrap_failure_total[15m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: ML bootstrap failed
+      - alert: WeatherBootstrapStuck
+        expr: time() - weather_bootstrap_phase_transition_timestamp > 3600 and weather_api_ready == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Bootstrap has not changed phase for one hour
+      - alert: WeatherDataStale
+        expr: weather_data_freshness_seconds > 10800
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: Weather observations are stale
+      - alert: WeatherForecastMissing
+        expr: time() - weather_forecast_created_timestamp > 93600
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: Tomorrow forecast was not created before the deadline
+      - alert: WeatherVerificationMissing
+        expr: time() - weather_verification_timestamp > 129600
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: Daily forecast verification is missing
+      - alert: WeatherWeeklyTrainingFailed
+        expr: increase(weather_pipeline_failure_total{pipeline="weather_weekly_training"}[8d]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Weekly training workflow failed
+      - alert: WeatherCriticalDataQualityFailure
+        expr: increase(weather_data_quality_failed_checks_total{severity="critical"}[30m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: A critical data-quality check failed
+      - alert: WeatherSustainedModelDegradation
+        expr: weather_temperature_mae{window="30d",target="mean"} > 5
+        for: 3d
+        labels:
+          severity: warning
+        annotations:
+          summary: Model performance is degraded over a sustained interval
+      - alert: WeatherExcessiveFeatureDrift
+        expr: max(weather_feature_psi) > 0.25
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: Feature PSI exceeds the configured critical threshold
+      - alert: WeatherClassifierCollapsed
+        expr: weather_prediction_drift{target_group="condition"} > 0.8
+        for: 6h
+        labels:
+          severity: critical
+        annotations:
+          summary: Condition predictions appear to have collapsed
+      - alert: WeatherChampionAbsent
+        expr: count(weather_model_info{target_group=~"temperature|wind-gust|condition"}) < 3
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: At least one champion model is absent
+      - alert: WeatherModelReloadFailed
+        expr: increase(weather_api_errors_total{code="http_500"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Model reload or another internal API action failed
+      - alert: WeatherRollbackExecuted
+        expr: increase(weather_model_rollback_total{decision="rollback_executed"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A model rollback was executed
+      - alert: WeatherUpstreamUnavailable
+        expr: increase(weather_pipeline_failure_total{step=~"fetch_.*|download_historical_data"}[15m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: Upstream weather provider remains unavailable after retries

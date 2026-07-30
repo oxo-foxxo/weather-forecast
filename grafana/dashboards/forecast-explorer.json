@@ -1,0 +1,35 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Latest forecast timestamp",
+      "targets": [{"expr": "weather_forecast_created_timestamp", "refId": "A"}],
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Prediction drift",
+      "targets": [{"expr": "weather_prediction_drift", "refId": "A"}],
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "External forecast skill",
+      "targets": [{"expr": "weather_external_forecast_skill", "refId": "A"}],
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0}
+    }
+  ],
+  "schemaVersion": 41,
+  "tags": ["moscow-weather"],
+  "templating": {"list": []},
+  "time": {"from": "now-30d", "to": "now"},
+  "timezone": "browser",
+  "title": "Forecast Explorer",
+  "uid": "weather-forecast-explorer",
+  "version": 1
+}

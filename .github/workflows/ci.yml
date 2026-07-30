@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  UV_VERSION: "0.12.0"
+
+jobs:
+  quality:
+    name: Static analysis and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Cache uv
+        uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ~/.cache/uv
+          key: ${{ runner.os }}-uv-${{ hashFiles('uv.lock') }}
+          restore-keys: ${{ runner.os }}-uv-
+      - name: Install uv
+        run: python -m pip install "uv==${UV_VERSION}"
+      - name: Sync locked dependencies
+        run: uv sync --frozen --extra dev --extra airflow
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: Ruff lint
+        run: uv run ruff check .
+      - name: Strict mypy
+        run: uv run mypy
+      - name: Unit and contract tests
+        run: >-
+          uv run pytest tests/unit tests/contract tests/e2e
+          --cov=weather_platform.domain
+          --cov=weather_platform.application
+          --cov=weather_platform.features
+          --cov=weather_platform.modeling
+          --cov-fail-under=80
+      - name: DAG imports and contracts
+        run: uv run pytest tests/unit/test_airflow_dags.py
+
+  integration:
+    name: Migration and reduced integration
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: |
+          python -m pip install "uv==${UV_VERSION}"
+          uv sync --frozen --extra dev
+      - name: Start PostgreSQL and MinIO
+        run: |
+          cp .env.example .env
+          docker compose --profile core up --detach --wait postgres minio
+          docker compose --profile core run --rm minio-init
+      - name: Apply migrations
+        env:
+          WEATHER_CONFIG_PROFILE: test
+          WEATHER_DATABASE__HOST: localhost
+          WEATHER_DATABASE__NAME: weather
+          WEATHER_DATABASE__PASSWORD: weather_local_only
+        run: uv run alembic upgrade head
+      - name: Run integration tests
+        env:
+          WEATHER_RUN_INTEGRATION: "1"
+          WEATHER_CONFIG_PROFILE: test
+          WEATHER_DATABASE__HOST: localhost
+          WEATHER_DATABASE__NAME: weather
+          WEATHER_DATABASE__PASSWORD: weather_local_only
+          WEATHER_OBJECT_STORAGE__ENDPOINT_URL: http://localhost:9000
+          WEATHER_OBJECT_STORAGE__ACCESS_KEY: minio
+          WEATHER_OBJECT_STORAGE__SECRET_KEY: minio_local_only
+        run: uv run pytest tests/integration
+      - name: Stop integration services
+        if: always()
+        run: docker compose --profile core down --volumes --remove-orphans
+
+  containers:
+    name: Images and Compose smoke
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Build runtime image
+        run: docker build --target runtime --tag weather-platform:ci .
+      - name: Build Airflow image
+        run: docker build --target airflow --tag weather-airflow:ci .
+      - name: Fixture-based Compose smoke test
+        run: ./scripts/ci-compose-smoke.sh
