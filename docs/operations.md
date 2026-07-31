@@ -60,6 +60,16 @@ one-time `sync-performance` command enriches champions created before that behav
 
 ## Forecast and verification
 
+From the host, use the Make targets:
+
+```bash
+make evaluate
+make evaluate START=YYYY-MM-DD END=YYYY-MM-DD
+make forecast-compare DATE=YYYY-MM-DD
+```
+
+The equivalent container commands are:
+
 ```bash
 weatherctl forecast create --json
 weatherctl forecast show --date YYYY-MM-DD --json
@@ -73,7 +83,8 @@ location, cutoff and valid date, and a partial set of model outputs is never com
 Verification waits for one complete reference actual and stores target-level errors with model
 version and MLflow run ID. `forecast compare` reports prediction, actual, signed difference,
 classification correctness and model identity; before verification it clearly marks actuals as
-pending.
+pending. Manual range evaluation reports dates without an issued forecast or complete actuals and
+continues with the remaining dates instead of failing the whole batch.
 
 ## Backup, reset and recovery
 

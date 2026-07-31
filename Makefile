@@ -70,13 +70,13 @@ forecast: ## Create next-day forecast
 	docker compose --profile core exec -T weather-api weatherctl forecast create
 
 forecast-compare: ## Compare the latest forecast with available reference actuals
-	docker compose --profile core exec -T weather-api weatherctl forecast compare
+	docker compose --profile core exec -T weather-api weatherctl forecast compare $(if $(DATE),--date $(DATE))
 
 model-performance: ## Show champion holdout accuracy against the naive baseline
 	docker compose --profile core exec -T weather-api weatherctl models performance
 
 evaluate: ## Evaluate available issued forecasts
-	docker compose --profile core exec -T weather-api weatherctl evaluate
+	docker compose --profile core exec -T weather-api weatherctl evaluate $(if $(START),--start $(START)) $(if $(END),--end $(END))
 
 doctor: ## Verify infrastructure connectivity
 	docker compose --profile core exec -T weather-api weatherctl stack doctor

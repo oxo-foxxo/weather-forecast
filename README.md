@@ -174,6 +174,12 @@ previous artifact. Alias changes are followed by an all-or-nothing API model rel
 Run operational commands in the application container so they use the same network and locked
 environment as Airflow:
 
+Common commands have Make targets and can be run from the host as `make evaluate`,
+`make forecast-compare` and `make model-performance`. `weatherctl` itself is installed inside the
+application container, so `make weatherctl ...` and a bare host-side `weatherctl ...` are not valid
+commands. Optional dates can be passed as `make evaluate START=2026-07-30 END=2026-07-30` and
+`make forecast-compare DATE=2026-07-30`.
+
 ```bash
 docker compose exec weather-api weatherctl stack doctor
 docker compose exec weather-api weatherctl bootstrap status

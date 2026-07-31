@@ -768,8 +768,8 @@ def forecast_compare(
     console.print(table)
     if not evaluations:
         console.print(
-            "Reference actuals are not available yet. Run `weatherctl evaluate` "
-            "after the valid day has completed, then repeat this command."
+            f"Reference actuals are not available yet. After {forecast.valid_date} has completed, "
+            "run `make evaluate`, then `make forecast-compare`."
         )
 
 
@@ -900,28 +900,26 @@ def evaluate(
     resolved_start = start.date() if start else resolved_end
     if resolved_end < resolved_start:
         raise typer.BadParameter("Evaluation end date precedes start date")
-    evaluated = 0
-    current = resolved_start
     with create_session_factory(settings.database)() as session:
         service = EvaluateForecastService(
             forecasts=SqlAlchemyForecastRepository(session),
             actuals=SqlAlchemyDailyActualsRepository(session),
             evaluations=SqlAlchemyEvaluationRepository(session),
         )
-        while current <= resolved_end:
-            evaluated += len(
-                service.run(
-                    location_id=settings.location.id,
-                    provider="open_meteo",
-                    valid_date=current,
-                )
-            )
-            current += timedelta(days=1)
+        report = service.run_range(
+            location_id=settings.location.id,
+            provider="open_meteo",
+            start_date=resolved_start,
+            end_date=resolved_end,
+        )
     _emit(
         {
-            "start_date": resolved_start,
-            "end_date": resolved_end,
-            "evaluation_rows": evaluated,
+            "start_date": report.start_date,
+            "end_date": report.end_date,
+            "evaluation_rows": report.evaluation_rows,
+            "evaluated_dates": [item.isoformat() for item in report.evaluated_dates],
+            "missing_forecast_dates": [item.isoformat() for item in report.missing_forecast_dates],
+            "missing_actual_dates": [item.isoformat() for item in report.missing_actual_dates],
         },
         as_json,
     )

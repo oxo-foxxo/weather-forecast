@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from math import log
 
 from weather_platform.application.ports.evaluation_repository import EvaluationRepository
@@ -11,6 +12,20 @@ from weather_platform.domain.evaluation import ForecastEvaluation
 
 class ActualsNotAvailable(RuntimeError):
     pass
+
+
+class ForecastNotAvailable(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class EvaluationRangeReport:
+    start_date: date
+    end_date: date
+    evaluation_rows: int
+    evaluated_dates: tuple[date, ...]
+    missing_forecast_dates: tuple[date, ...]
+    missing_actual_dates: tuple[date, ...]
 
 
 class EvaluateForecastService:
@@ -37,7 +52,7 @@ class EvaluateForecastService:
             valid_date=valid_date,
         )
         if forecast is None:
-            raise ValueError(f"Issued forecast is absent for {valid_date}")
+            raise ForecastNotAvailable(f"Issued forecast is absent for {valid_date}")
         actual_rows = self._actuals.load_daily(
             location_id=location_id,
             provider=provider,
@@ -115,3 +130,42 @@ class EvaluateForecastService:
         result = tuple(evaluations)
         self._evaluations.save(result)
         return result
+
+    def run_range(
+        self,
+        *,
+        location_id: str,
+        provider: str,
+        start_date: date,
+        end_date: date,
+    ) -> EvaluationRangeReport:
+        if end_date < start_date:
+            raise ValueError("Evaluation end date precedes start date")
+        evaluation_rows = 0
+        evaluated_dates: list[date] = []
+        missing_forecast_dates: list[date] = []
+        missing_actual_dates: list[date] = []
+        current = start_date
+        while current <= end_date:
+            try:
+                evaluation_rows += len(
+                    self.run(
+                        location_id=location_id,
+                        provider=provider,
+                        valid_date=current,
+                    )
+                )
+                evaluated_dates.append(current)
+            except ForecastNotAvailable:
+                missing_forecast_dates.append(current)
+            except ActualsNotAvailable:
+                missing_actual_dates.append(current)
+            current += timedelta(days=1)
+        return EvaluationRangeReport(
+            start_date=start_date,
+            end_date=end_date,
+            evaluation_rows=evaluation_rows,
+            evaluated_dates=tuple(evaluated_dates),
+            missing_forecast_dates=tuple(missing_forecast_dates),
+            missing_actual_dates=tuple(missing_actual_dates),
+        )

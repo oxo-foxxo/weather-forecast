@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from weather_platform.application.evaluation import EvaluateForecastService
 from weather_platform.domain.evaluation import ForecastEvaluation
@@ -16,11 +16,13 @@ from weather_platform.domain.weather import DailyActual, Location, WeatherClass
 
 
 class FakeForecastRepository:
-    def __init__(self, forecast: Forecast) -> None:
+    def __init__(self, forecast: Forecast | None) -> None:
         self._forecast = forecast
 
     def get(self, *, location_id: str, valid_date: date) -> Forecast | None:
-        del location_id, valid_date
+        del location_id
+        if self._forecast is None or self._forecast.valid_date != valid_date:
+            return None
         return self._forecast
 
     def latest(self, *, location_id: str) -> Forecast | None:
@@ -33,7 +35,7 @@ class FakeForecastRepository:
 
 
 class FakeActuals:
-    def __init__(self, actual: DailyActual) -> None:
+    def __init__(self, actual: DailyActual | None) -> None:
         self._actual = actual
 
     def upsert_daily(self, rows: tuple[DailyActual, ...]) -> int:
@@ -47,7 +49,9 @@ class FakeActuals:
         start_date: date,
         end_date: date,
     ) -> tuple[DailyActual, ...]:
-        del location_id, provider, start_date, end_date
+        del location_id, provider
+        if self._actual is None or not start_date <= self._actual.valid_date <= end_date:
+            return ()
         return (self._actual,)
 
 
@@ -83,7 +87,7 @@ class FakeEvaluations:
         return {}
 
 
-def test_forecast_evaluation_persists_all_five_targets() -> None:
+def _forecast_and_actual() -> tuple[Forecast, DailyActual]:
     location = Location("moscow", "Moscow", 55.7, 37.6, "Europe/Moscow")
     issue = datetime(2026, 7, 29, 15, 30, tzinfo=UTC)
     valid_date = date(2026, 7, 30)
@@ -130,6 +134,11 @@ def test_forecast_evaluation_persists_all_five_targets() -> None:
         provider="open_meteo",
         source_version="v1",
     )
+    return forecast, actual
+
+
+def test_forecast_evaluation_persists_all_five_targets() -> None:
+    forecast, actual = _forecast_and_actual()
     repository = FakeEvaluations()
 
     rows = EvaluateForecastService(
@@ -137,9 +146,9 @@ def test_forecast_evaluation_persists_all_five_targets() -> None:
         actuals=FakeActuals(actual),
         evaluations=repository,
     ).run(
-        location_id=location.id,
+        location_id=forecast.location.id,
         provider="open_meteo",
-        valid_date=valid_date,
+        valid_date=forecast.valid_date,
     )
 
     assert len(rows) == 5
@@ -151,3 +160,45 @@ def test_forecast_evaluation_persists_all_five_targets() -> None:
         "weather_class",
     }
     assert dict(rows[-1].error_fields)["correct"] == 1.0
+
+
+def test_range_evaluation_skips_dates_without_forecasts() -> None:
+    forecast, actual = _forecast_and_actual()
+    missing_date = forecast.valid_date - timedelta(days=1)
+    repository = FakeEvaluations()
+
+    report = EvaluateForecastService(
+        forecasts=FakeForecastRepository(forecast),
+        actuals=FakeActuals(actual),
+        evaluations=repository,
+    ).run_range(
+        location_id=forecast.location.id,
+        provider="open_meteo",
+        start_date=missing_date,
+        end_date=forecast.valid_date,
+    )
+
+    assert report.evaluation_rows == 5
+    assert report.evaluated_dates == (forecast.valid_date,)
+    assert report.missing_forecast_dates == (missing_date,)
+    assert report.missing_actual_dates == ()
+
+
+def test_range_evaluation_reports_missing_actuals() -> None:
+    forecast, _ = _forecast_and_actual()
+
+    report = EvaluateForecastService(
+        forecasts=FakeForecastRepository(forecast),
+        actuals=FakeActuals(None),
+        evaluations=FakeEvaluations(),
+    ).run_range(
+        location_id=forecast.location.id,
+        provider="open_meteo",
+        start_date=forecast.valid_date,
+        end_date=forecast.valid_date,
+    )
+
+    assert report.evaluation_rows == 0
+    assert report.evaluated_dates == ()
+    assert report.missing_forecast_dates == ()
+    assert report.missing_actual_dates == (forecast.valid_date,)

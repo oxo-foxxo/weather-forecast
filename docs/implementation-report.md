@@ -131,8 +131,8 @@ Results:
 
 - Ruff formatting and lint: passed;
 - strict mypy: no issues in 144 source files;
-- unit, contract and fixture E2E tests: 132 passed;
-- branch coverage: 81.96%, required minimum 80%;
+- unit, contract and fixture E2E tests: 134 passed;
+- branch coverage: 82.28%, required minimum 80%;
 - real PostgreSQL/MinIO integration test: 1 passed;
 - GitHub Actions `actionlint`: passed;
 - runtime and Airflow image builds: passed;
